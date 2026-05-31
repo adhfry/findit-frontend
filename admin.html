@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>Ruang Admin 👑 - FindIt</title>
+
+    <link
+      href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&family=Quicksand:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ["Nunito", "sans-serif"],
+              display: ["Quicksand", "sans-serif"],
+            },
+            colors: {
+              lilac: {
+                50: "#faf5ff",
+                100: "#f3e8ff",
+                200: "#e9d5ff",
+                400: "#c084fc",
+                500: "#a855f7",
+                600: "#9333ea",
+              },
+              peach: {
+                50: "#fff1f2",
+                100: "#ffe4e6",
+                400: "#fb7185",
+                500: "#f43f5e",
+              },
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      body {
+        background-color: #f3e8ff;
+        overflow-x: hidden;
+      }
+      /* Styling Scrollbar pada tabel */
+      .table-scrollbar::-webkit-scrollbar {
+        height: 6px;
+      }
+      .table-scrollbar::-webkit-scrollbar-track {
+        background: #faf5ff;
+        border-radius: 10px;
+      }
+      .table-scrollbar::-webkit-scrollbar-thumb {
+        background: #e9d5ff;
+        border-radius: 10px;
+      }
+    </style>
+  </head>
+  <body class="text-slate-700 antialiased min-h-screen flex flex-col">
+    <!-- Navbar Admin -->
+    <nav
+      class="bg-white sticky top-0 z-50 shadow-sm px-4 sm:px-8 h-16 sm:h-20 flex items-center justify-between"
+    >
+      <div class="flex items-center gap-2 sm:gap-3">
+        <span class="text-2xl sm:text-3xl">👑</span>
+        <span
+          class="font-display text-xl sm:text-2xl text-lilac-600 tracking-tight mt-0.5 sm:mt-1"
+          >Ruang Faya</span
+        >
+      </div>
+      <button
+        onclick="logoutAdmin()"
+        class="bg-red-50 hover:bg-red-100 text-red-500 px-4 sm:px-5 py-2 sm:py-2.5 rounded-full font-bold text-sm sm:text-base transition-all flex items-center gap-1.5 sm:gap-2"
+      >
+        <i class="ph-bold ph-sign-out text-lg"></i>
+        <span class="hidden sm:inline">Keluar</span>
+      </button>
+    </nav>
+
+    <!-- Konten Admin -->
+    <main class="flex-grow max-w-6xl mx-auto w-full p-4 sm:p-8">
+      <div
+        class="bg-white rounded-2xl sm:rounded-[2rem] shadow-xl p-4 sm:p-8 border-2 sm:border-4 border-lilac-100 w-full overflow-hidden"
+      >
+        <div
+          class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 sm:mb-8 gap-3 sm:gap-4"
+        >
+          <h2
+            class="font-display text-2xl sm:text-3xl text-slate-800 flex items-center gap-2"
+          >
+            📋 Kontrol Mading
+          </h2>
+          <div
+            class="bg-lilac-50 text-lilac-600 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl font-bold text-xs sm:text-sm inline-block"
+          >
+            Fitur Admin: Ubah status & Hapus
+          </div>
+        </div>
+
+        <!-- Tabel yang Responsif (Bisa di swipe di HP) -->
+        <div class="overflow-x-auto w-full table-scrollbar pb-2">
+          <table
+            class="w-full text-left border-collapse min-w-[650px] sm:min-w-[700px]"
+          >
+            <thead>
+              <tr
+                class="bg-lilac-50 text-lilac-600 text-xs sm:text-sm uppercase tracking-wider"
+              >
+                <th
+                  class="p-3 sm:p-4 font-bold rounded-tl-xl sm:rounded-tl-2xl w-2/5"
+                >
+                  Info Barang
+                </th>
+                <th class="p-3 sm:p-4 font-bold w-1/5">Pelapor</th>
+                <th class="p-3 sm:p-4 font-bold w-1/5">Tipe & Status</th>
+                <th
+                  class="p-3 sm:p-4 font-bold text-right rounded-tr-xl sm:rounded-tr-2xl w-1/5"
+                >
+                  Aksi
+                </th>
+              </tr>
+            </thead>
+            <tbody id="table-admin" class="divide-y divide-lilac-50 text-sm">
+              <!-- Loading State -->
+              <tr>
+                <td colspan="4" class="p-8 sm:p-12 text-center text-lilac-300">
+                  <i
+                    class="ph-bold ph-spinner animate-spin text-3xl sm:text-4xl mb-2"
+                  ></i>
+                  <p class="text-xs sm:text-sm">Menyinkronkan data...</p>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script>
+      const API_URL = "http://localhost:8000/api";
+      let authToken = localStorage.getItem("findit_token");
+      let userData = JSON.parse(localStorage.getItem("findit_user"));
+
+      // Proteksi: Lempar ke index jika bukan admin
+      if (!authToken || userData?.role !== "admin") {
+        window.location.href = "index.html";
+      }
+
+      // Setup Header Auth untuk semua request jQuery AJAX di halaman ini
+      $.ajaxSetup({
+        headers: {
+          Authorization: "Bearer " + authToken,
+          Accept: "application/json",
+        },
+      });
+
+      $(document).ready(function () {
+        loadDataAdmin();
+      });
+
+      function loadDataAdmin() {
+        $.get(API_URL + "/items", function (res) {
+          let html = "";
+          $.each(res.data, function (i, item) {
+            let tipeBadge =
+              item.tipe === "kehilangan"
+                ? `<span class="bg-peach-100 text-peach-500 px-2 py-0.5 sm:py-1 rounded text-[10px] sm:text-xs font-bold shadow-sm inline-block">Hilang</span>`
+                : `<span class="bg-lilac-100 text-lilac-600 px-2 py-0.5 sm:py-1 rounded text-[10px] sm:text-xs font-bold shadow-sm inline-block">Nemu</span>`;
+
+            let statusBar =
+              item.status === "selesai"
+                ? `<span class="text-green-500 font-bold text-xs flex items-center gap-1 mt-1"><i class="ph-fill ph-check-circle"></i> KETEMU</span>`
+                : `<span class="text-slate-400 font-bold text-xs flex items-center gap-1 mt-1"><i class="ph-fill ph-magnifying-glass"></i> Mencari...</span>`;
+
+            let btnSelesai =
+              item.status !== "selesai"
+                ? `<button onclick="tandaiSelesai(${item.id})" class="bg-green-50 text-green-500 p-1.5 sm:p-2 rounded-lg hover:bg-green-100 border border-green-200 transition-colors" title="Tandai Sudah Ketemu"><i class="ph-bold ph-check sm:text-lg"></i></button>`
+                : "";
+
+            html += `
+                        <tr class="hover:bg-slate-50/70 transition-colors">
+                            <td class="p-3 sm:p-4 align-top">
+                                <p class="font-bold text-slate-800 text-sm sm:text-base line-clamp-2">${item.nama_barang}</p>
+                                <p class="text-[11px] sm:text-xs text-slate-500 mt-1 flex items-start gap-1"><i class="ph-fill ph-map-pin mt-0.5 text-lilac-400 shrink-0"></i> <span class="line-clamp-2">${item.lokasi}</span></p>
+                            </td>
+                            <td class="p-3 sm:p-4 align-top">
+                                <p class="text-sm font-semibold text-slate-700 truncate max-w-[120px]">${item.user.name}</p>
+                                <p class="text-[10px] text-slate-400 truncate max-w-[120px] mt-0.5">${item.user.email}</p>
+                            </td>
+                            <td class="p-3 sm:p-4 align-top">
+                                <div class="flex flex-col items-start gap-1">
+                                    ${tipeBadge}
+                                    ${statusBar}
+                                </div>
+                            </td>
+                            <td class="p-3 sm:p-4 align-top text-right">
+                                <div class="flex items-center justify-end gap-1.5 sm:gap-2">
+                                    ${btnSelesai}
+                                    <button onclick="hapusBarang(${item.id})" class="bg-red-50 text-red-500 p-1.5 sm:p-2 rounded-lg hover:bg-red-100 border border-red-200 transition-colors" title="Hapus Permanen">
+                                        <i class="ph-bold ph-trash sm:text-lg"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+          });
+          $("#table-admin").html(html);
+        });
+      }
+
+      function tandaiSelesai(id) {
+        Swal.fire({
+          title: "Tandai sudah ketemu?",
+          text: "Barang ini akan ditandai Selesai di Mading Publik",
+          icon: "question",
+          showCancelButton: true,
+          confirmButtonColor: "#a855f7",
+          cancelButtonColor: "#cbd5e1",
+          confirmButtonText: "Ya, Ketemu!",
+          cancelButtonText: "Batal",
+        }).then((res) => {
+          if (res.isConfirmed) {
+            $.ajax({
+              url: API_URL + "/items/" + id + "/status",
+              type: "PUT",
+              success: function () {
+                Swal.fire({
+                  icon: "success",
+                  title: "Berhasil diupdate!",
+                  showConfirmButton: false,
+                  timer: 1500,
+                });
+                loadDataAdmin();
+              },
+            });
+          }
+        });
+      }
+
+      function hapusBarang(id) {
+        Swal.fire({
+          title: "Hapus postingan ini?",
+          text: "Data yang dihapus tidak bisa dikembalikan!",
+          icon: "warning",
+          showCancelButton: true,
+          confirmButtonColor: "#f43f5e",
+          cancelButtonColor: "#cbd5e1",
+          confirmButtonText: "Ya, Hapus!",
+          cancelButtonText: "Batal",
+        }).then((res) => {
+          if (res.isConfirmed) {
+            $.ajax({
+              url: API_URL + "/items/" + id,
+              type: "DELETE",
+              success: function () {
+                Swal.fire({
+                  icon: "success",
+                  title: "Berhasil dihapus!",
+                  showConfirmButton: false,
+                  timer: 1500,
+                });
+                loadDataAdmin();
+              },
+            });
+          }
+        });
+      }
+
+      function logoutAdmin() {
+        // Hapus session dari localStorage dan kembali ke halaman utama
+        localStorage.removeItem("findit_token");
+        localStorage.removeItem("findit_user");
+        window.location.href = "index.html";
+      }
+    </script>
+  </body>
+</html>
